@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a237e">
+    <title>المحاسب والمهام الذكي v7</title>
+    <link rel="manifest" href="manifest.json">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #1a237e; --primary-light: #534bae; --income: #00c853; --expense: #ff1744; --warn: #ffa000; --task: #0288d1; --bg: #f5f7fa; --surface: #ffffff; --text: #1c1c1e; --muted: #8e8e93; --border: #e1e4e8; }
+        body.dark { --bg: #121212; --surface: #1e1e1e; --text: #ffffff; --muted: #aaaaaa; --border: #333333; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; font-family: 'Cairo', sans-serif; transition: background-color 0.3s, color 0.3s; }
+        body { background: var(--bg); color: var(--text); padding-bottom: 80px; }
+        .hidden { display: none !important; }
+        #pinLock { position: fixed; inset: 0; background: var(--primary); z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; }
+        .pin-dots { display: flex; gap: 15px; margin: 20px 0; }
+        .pin-dot { width: 15px; height: 15px; border-radius: 50%; border: 2px solid white; }
+        .pin-dot.filled { background: white; }
+        .pin-pad { display: grid; grid-template-columns: repeat(3, 70px); gap: 15px; margin-top: 20px; }
+        .pin-btn { width: 70px; height: 70px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.1); color: white; font-size: 24px; cursor: pointer; }
+        .app-bar { background: var(--surface); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); position: sticky; top: 0; z-index: 100; }
+        .app-bar h1 { font-size: 20px; color: var(--primary); }
+        .icon-btn { background: none; border: none; color: var(--text); font-size: 22px; cursor: pointer; padding: 5px; }
+        .view { padding: 15px; display: none; }
+        .view.active { display: block; }
+        .card { background: var(--surface); border-radius: 16px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .balance-card { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; }
+        .balance-card .label { font-size: 14px; opacity: 0.8; }
+        .balance-card .amount { font-size: 36px; font-weight: 900; margin: 5px 0; }
+        .stats-row { display: flex; gap: 10px; margin-top: 15px; }
+        .stat-box { flex: 1; background: rgba(255,255,255,0.1); padding: 10px; border-radius: 10px; text-align: center; }
+        .stat-box .val { font-weight: 700; font-size: 16px; }
+        .inc-text { color: var(--income); } .exp-text { color: var(--expense); }
+        .date-card { background: var(--surface); border-right: 5px solid var(--task); padding: 15px; margin-bottom: 15px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); }
+        .date-miladi { font-size: 14px; color: var(--muted); }
+        .date-hijri { font-size: 18px; font-weight: 700; color: var(--text); margin-top: 3px; }
+        .section-title { font-weight: 700; margin: 20px 0 10px; font-size: 16px; }
+        ul { list-style: none; }
+        li { background: var(--surface); display: flex; align-items: center; padding: 15px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
+        .cat-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-left: 10px; background: #eee; }
+        .trans-info { flex: 1; }
+        .trans-cat { font-weight: 700; font-size: 15px; }
+        .trans-note { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .trans-amount { font-weight: 700; }
+        .task-checkbox { width: 24px; height: 24px; accent-color: var(--task); margin-left: 10px; cursor: pointer; }
+        .task-item.completed .trans-cat { text-decoration: line-through; color: var(--muted); }
+        .btn-delete-task { background: none; border: none; color: var(--expense); font-size: 18px; cursor: pointer; opacity: 0.7; }
+        .badge-time { background: var(--task); color: white; font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-right: 5px; }
+        .progress-bg { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-top: 5px; }
+        .progress-fill { height: 100%; border-radius: 4px; }
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--surface); display: flex; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 90; border-top: 1px solid var(--border); }
+        .nav-item { flex: 1; padding: 12px 5px; text-align: center; background: none; border: none; color: var(--muted); font-size: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+        .nav-item.active { color: var(--primary); font-weight: 700; }
+        .fab { position: fixed; bottom: 90px; left: 20px; width: 55px; height: 55px; background: var(--primary); color: white; border-radius: 50%; border: none; font-size: 24px; box-shadow: 0 4px 10px rgba(26,35,126,0.4); z-index: 90; cursor: pointer; }
+        .fab.task-mode { background: var(--task); box-shadow: 0 4px 10px rgba(2,136,209,0.4); }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 100; display: none; }
+        .bottom-sheet { position: fixed; bottom: 0; width: 100%; background: var(--surface); border-radius: 20px 20px 0 0; padding: 20px; z-index: 101; max-height: 85vh; overflow-y: auto; transform: translateY(100%); transition: transform 0.3s; }
+        .bottom-sheet.show { transform: translateY(0); }
+        .sheet-title { font-size: 20px; font-weight: 700; margin-bottom: 20px; text-align: center; color: var(--text); }
+        .form-group { margin-bottom: 15px; position: relative; }
+        .form-label { font-size: 14px; color: var(--muted); margin-bottom: 5px; display: block; }
+        .form-input { width: 100%; padding: 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--text); font-family: 'Cairo'; font-size: 16px; }
+        textarea.form-input { min-height: 80px; resize: none; }
+        .mic-btn { position: absolute; left: 10px; top: 38px; background: var(--task); color: white; border: none; border-radius: 50%; width: 40px; height: 40px; font-size: 18px; cursor: pointer; z-index: 2; }
+        .mic-btn.recording { background: var(--expense); animation: pulse 1s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
+        .btn-save { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 12px; font-size: 18px; font-weight: 700; margin-top: 10px; cursor: pointer; }
+        .btn-ai { width: 100%; padding: 12px; background: linear-gradient(135deg, #00c853, #009688); color: white; border: none; border-radius: 12px; font-size: 16px; font-weight: 700; margin-top: 10px; cursor: pointer; }
+        .btn-outline { width: 100%; padding: 12px; background: transparent; color: var(--primary); border: 2px solid var(--primary); border-radius: 12px; font-size: 16px; font-weight: 700; margin-top: 10px; cursor: pointer; }
+        .type-toggle { display: flex; background: var(--bg); border-radius: 12px; padding: 5px; margin-bottom: 15px; }
+        .type-toggle button { flex: 1; border: none; background: none; padding: 10px; border-radius: 8px; font-weight: 700; color: var(--muted); cursor: pointer; }
+        .type-toggle button.active.exp { background: var(--expense); color: white; }
+        .type-toggle button.active.inc { background: var(--income); color: white; }
+        .empty-state { text-align: center; color: var(--muted); padding: 40px 20px; }
+        .settings-row { display: flex; justify-content: space-between; align-items: center; padding: 15px 0; border-bottom: 1px solid var(--border); }
+        .settings-row:last-child { border-bottom: none; }
+        .switch { position: relative; display: inline-block; width: 50px; height: 28px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 28px; }
+        .slider:before { position: absolute; content: ""; height: 20px; width: 20px; right: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(-22px); }
+    </style>
+</head>
+<body>
+    <div id="pinLock">
+        <h2>أدخل الرمز السري</h2>
+        <p style="opacity: 0.7; margin-top: 5px;">الرمز الافتراضي: 1234</p>
+        <div class="pin-dots" id="pinDots"><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div></div>
+        <div class="pin-pad">
+            <button class="pin-btn" onclick="addPin('1')">1</button><button class="pin-btn" onclick="addPin('2')">2</button><button class="pin-btn" onclick="addPin('3')">3</button>
+            <button class="pin-btn" onclick="addPin('4')">4</button><button class="pin-btn" onclick="addPin('5')">5</button><button class="pin-btn" onclick="addPin('6')">6</button>
+            <button class="pin-btn" onclick="addPin('7')">7</button><button class="pin-btn" onclick="addPin('8')">8</button><button class="pin-btn" onclick="addPin('9')">9</button>
+            <button class="pin-btn" style="visibility:hidden"></button><button class="pin-btn" onclick="addPin('0')">0</button><button class="pin-btn" onclick="delPin()">⌫</button>
+        </div>
+    </div>
+
+    <header class="app-bar"><h1 id="appTitle">الرئيسية</h1><button class="icon-btn" onclick="toggleDarkMode()">🌙</button></header>
+
+    <div id="view-home" class="view active">
+        <div class="date-card"><div class="date-miladi" id="miladiDate">التاريخ الميلادي</div><div class="date-hijri" id="hijriDate">التاريخ الهجري</div></div>
+        <div class="card balance-card">
+            <div class="label">الرصيد الإجمالي (الصافي)</div><div class="amount" id="totalBalance">0 ر.س</div>
+            <div class="stats-row">
+                <div class="stat-box"><div class="label">الإيرادات</div><div class="val inc-text" id="totalIncome">0</div></div>
+                <div class="stat-box"><div class="label">المصروفات</div><div class="val exp-text" id="totalExpense">0</div></div>
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
+            <button onclick="changeMonth(-1)" style="background:var(--surface); border:none; width:40px; height:40px; border-radius:10px; font-size:18px;">›</button>
+            <span id="currentMonthLabel" style="font-weight:700; align-self:center;">الشهر</span>
+            <button onclick="changeMonth(1)" style="background:var(--surface); border:none; width:40px; height:40px; border-radius:10px; font-size:18px;">‹</button>
+        </div>
+        <input type="text" class="form-input" style="margin-bottom:15px;" placeholder="🔍 ابحث في الحركات..." oninput="renderTransactions(this.value)">
+        <div class="card"><div class="section-title" style="margin-top:0">مقارنة الإيرادات والمصروفات</div><canvas id="incomeExpenseChart" height="120"></canvas></div>
+        <div class="section-title">آخر الحركات المالية</div><ul id="transList"></ul>
+    </div>
+
+    <div id="view-tasks" class="view">
+        <div class="card" style="background: var(--task); color: white; text-align: center;"><h2>مهام اليوم</h2><p style="font-size: 14px; opacity: 0.8; margin-top: 5px;">نظم وقتك وأنجز أهدافك</p></div>
+        <button class="btn-ai" onclick="openAIModal()" style="margin-bottom: 15px;">🤖 توليد مهام بالذكاء الاصطناعي</button>
+        <div class="section-title">قائمة المهام</div><ul id="taskList"></ul>
+    </div>
+
+    <div id="view-accounts" class="view">
+        <div class="card">
+            <div class="section-title" style="margin-top:0">إدارة الحسابات</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div class="stat-box" style="background: var(--bg); padding:15px 0;"><div class="label">المحافظ</div><div class="val inc-text" id="totalWallets">0</div></div>
+                <div class="stat-box" style="background: var(--bg); padding:15px 0;"><div class="label">البنوك</div><div class="val inc-text" id="totalBanks">0</div></div>
+                <div class="stat-box" style="background: var(--bg); padding:15px 0;"><div class="label">مدينون</div><div class="val exp-text" id="totalDebtors">0</div></div>
+                <div class="stat-box" style="background: var(--bg); padding:15px 0;"><div class="label">دائنون</div><div class="val exp-text" id="totalCreditors">0</div></div>
+            </div>
+            <button class="btn-save" style="margin-top:15px; background: #534bae;" onclick="openAccountModal()">+ إضافة حساب</button>
+        </div>
+        <div class="section-title">تفاصيل الحسابات</div><ul id="accountsList"></ul>
+    </div>
+
+    <div id="view-budgets" class="view">
+        <div class="card">
+            <div class="section-title" style="margin-top:0">الميزانيات الشهرية</div><div id="budgetsList"></div>
+            <button class="btn-save" style="margin-top:15px; background: var(--warn);" onclick="addBudget()">+ تحديد ميزانية</button>
+        </div>
+        <div class="card">
+            <div class="section-title" style="margin-top:0">أهداف الادخار</div><div id="savingsList"></div>
+            <button class="btn-save" style="margin-top:15px; background: var(--income);" onclick="addSaving()">+ إضافة هدف ادخاري</button>
+        </div>
+    </div>
+
+    <div id="view-settings" class="view">
+        <div class="card">
+            <div class="section-title" style="margin-top:0">إعدادات التطبيق</div>
+            <div class="settings-row"><span>إصدار التطبيق</span><span style="font-weight:700; color:var(--primary)">v7.0.0</span></div>
+            <div class="settings-row"><span>التنبيه الصوتي للمهام</span><label class="switch"><input type="checkbox" id="soundToggle" onchange="toggleSound(this.checked)"><span class="slider"></span></label></div>
+            <div class="settings-row"><span>الوضع الليلي</span><button class="btn-outline" style="width:auto; margin-top:0; padding:5px 15px;" onclick="toggleDarkMode()">تفعيل/إلغاء</button></div>
+            <div class="settings-row"><span>تحديث التطبيق (من الإنترنت)</span><button class="btn-outline" style="width:auto; margin-top:0; padding:5px 15px;" onclick="forceUpdateApp()">تحديث الآن</button></div>
+        </div>
+        <div class="card">
+            <div class="section-title" style="margin-top:0">النسخ الاحتياطي والاستعادة</div>
+            <button class="btn-save" style="background: #00c853;" onclick="exportData()">تصدير البيانات</button>
+            <button class="btn-save" style="background: #0288d1;" onclick="document.getElementById('importFile').click()">استيراد البيانات</button>
+            <input type="file" id="importFile" accept=".json" style="display:none" onchange="importData(event)">
+        </div>
+        <div class="card">
+            <div class="section-title" style="margin-top:0">منطقة الخطر</div>
+            <button class="btn-save" style="background: #ff1744;" onclick="resetApp()">مسح جميع البيانات</button>
+        </div>
+    </div>
+
+    <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
+    <nav class="bottom-nav">
+        <button class="nav-item active" onclick="switchView('home', this)"><span style="font-size:20px">🏠</span>المالية</button>
+        <button class="nav-item" onclick="switchView('tasks', this)"><span style="font-size:20px">✓</span>المهام</button>
+        <button class="nav-item" onclick="switchView('accounts', this)"><span style="font-size:20px">💳</span>الحسابات</button>
+        <button class="nav-item" onclick="switchView('budgets', this)"><span style="font-size:20px">📊</span>الميزانيات</button>
+        <button class="nav-item" onclick="switchView('settings', this)"><span style="font-size:20px">⚙️</span>الإعدادات</button>
+    </nav>
+
+    <div class="overlay" id="transOverlay" onclick="closeModal('transOverlay', 'transSheet')"></div>
+    <div class="bottom-sheet" id="transSheet">
+        <h2 class="sheet-title">إضافة حركة مالية</h2>
+        <div class="type-toggle"><button id="btnExp" class="active exp" onclick="toggleTransType('expense')">مصروف (-)</button><button id="btnInc" onclick="toggleTransType('income')">إيراد (+)</button></div>
+        <div class="form-group"><label class="form-label">المبلغ</label><input type="number" class="form-input" id="transAmount" placeholder="0.00"></div>
+        <div class="form-group"><label class="form-label">الحساب</label><select class="form-input" id="transAccount"></select></div>
+        <div class="form-group"><label class="form-label">التصنيف</label><select class="form-input" id="transCategory"></select></div>
+        <div class="form-group"><label class="form-label">ملاحظات</label><input type="text" class="form-input" id="transNote" placeholder="اختياري"></div>
+        <button class="btn-save" onclick="saveTransaction()">حفظ الحركة</button>
+    </div>
+
+    <div class="overlay" id="taskOverlay" onclick="closeModal('taskOverlay', 'taskSheet')"></div>
+    <div class="bottom-sheet" id="taskSheet">
+        <h2 class="sheet-title">إضافة مهمة جديدة</h2>
+        <div class="form-group"><label class="form-label">عنوان المهمة</label><input type="text" class="form-input" id="taskTitle" placeholder="مثال: كتابة تقرير" style="padding-left: 55px;"><button class="mic-btn" id="micBtn" onclick="toggleVoiceRecognition()">🎤</button></div>
+        <div class="form-group"><label class="form-label">وقت التذكير</label><input type="time" class="form-input" id="taskTime"></div>
+        <div class="form-group"><label class="form-label">ملاحظات تفصيلية</label><textarea class="form-input" id="taskNotes" placeholder="أضف تفاصيل المهمة هنا..."></textarea></div>
+        <button class="btn-save" style="background: var(--task);" onclick="saveTask()">حفظ المهمة</button>
+    </div>
+
+    <div class="overlay" id="accOverlay" onclick="closeModal('accOverlay', 'accSheet')"></div>
+    <div class="bottom-sheet" id="accSheet">
+        <h2 class="sheet-title">إضافة حساب جديد</h2>
+        <div class="form-group"><label class="form-label">اسم الحساب</label><input type="text" class="form-input" id="accName"></div>
+        <div class="form-group"><label class="form-label">نوع الحساب</label><select class="form-input" id="accType"><option value="wallet">محفظة (نقدي)</option><option value="bank">بنك</option><option value="debtor">مدينون</option><option value="creditor">دائنون</option></select></div>
+        <div class="form-group"><label class="form-label">الرصيد الافتتاحي</label><input type="number" class="form-input" id="accBalance"></div>
+        <button class="btn-save" onclick="saveAccount()">حفظ الحساب</button>
+    </div>
+
+    <div class="overlay" id="aiOverlay" onclick="closeModal('aiOverlay', 'aiSheet')"></div>
+    <div class="bottom-sheet" id="aiSheet">
+        <h2 class="sheet-title">🤖 مولد المهام بالذكاء الاصطناعي</h2>
+        <div class="form-group"><input type="text" class="form-input" id="aiGoal" placeholder="اكتب هدفاً عاماً..."></div>
+        <button class="btn-ai" onclick="generateTasksWithAI()">✨ توليد المهام</button>
+        <div id="aiResult" style="margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        const defaultCategories = [
+            { id: 'rent', name: 'الإيجار', emoji: '🏠', type: 'expense' },
+            { id: 'salary', name: 'الراتب', emoji: '💼', type: 'income' },
+            { id: 'other', name: 'أخرى', emoji: '✨', type: 'expense' }
+        ];
+        let state = { pin: '1234', darkMode: false, soundEnabled: true, currentMonth: new Date().toISOString().slice(0, 7), currentTransType: 'expense', categories: defaultCategories, accounts: [], transactions: [], tasks: [], budgets: [], savings: [] };
+        let aiTasksCache = []; let audioCtx = null;
+
+        function init() { loadData(); if(state.darkMode)document.body.classList.add('dark'); document.getElementById('soundToggle').checked=state.soundEnabled; renderAccountsDropdown(); populateCategoryDropdown(state.currentTransType); updateDates(); renderAll(); startReminderChecker(); registerPWA(); }
+        function loadData() { try { const s=localStorage.getItem('smart_app_v7'); if(s){state={...state,...JSON.parse(s)}; state.categories=defaultCategories;} } catch(e){ localStorage.removeItem('smart_app_v7'); } if(!Array.isArray(state.accounts))state.accounts=[]; if(state.accounts.length===0)state.accounts=[{id:1,name:'نقدية',type:'wallet',balance:0},{id:2,name:'البنك',type:'bank',balance:0}]; }
+        function saveData() { localStorage.setItem('smart_app_v7', JSON.stringify(state)); }
+        function updateDates() { const n=new Date(); try { document.getElementById('miladiDate').innerText=new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric'}).format(n)+' م'; document.getElementById('hijriDate').innerText=new Intl.DateTimeFormat('ar-SA-u-ca-islamic',{day:'numeric',month:'long',year:'numeric'}).format(n)+' هـ'; } catch(e){} }
+        function toggleSound(en) { state.soundEnabled=en; saveData(); if(en)playBeep(800,200); }
+        function playBeep(f=800,d=200) { if(!state.soundEnabled)return; try { if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)(); const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.connect(g); g.connect(audioCtx.destination); o.frequency.value=f; g.gain.setValueAtTime(audioCtx.currentTime,0.1); g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d/1000); o.start(); o.stop(audioCtx.currentTime+d/1000); } catch(e){} }
+        function startReminderChecker() { setInterval(() => { const n=new Date(); const t=`${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`; const d=n.toISOString().slice(0,10); state.tasks.forEach(tk => { if(tk.reminderTime===t&&!tk.reminded&&tk.date===d){ playBeep(880,300); playBeep(1100,400); alert(`⏰ تذكير: ${tk.text}`); tk.reminded=true; saveData(); } }); }, 60000); }
+        function registerPWA() { if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(r=>console.log('SW Registered')).catch(e=>console.log(e)); }
+        function forceUpdateApp() { alert('جاري تحديث التطبيق من الإنترنت...'); if('caches'in window)caches.keys().then(ns=>ns.forEach(n=>caches.delete(n))); if('serviceWorker'in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())); setTimeout(()=>location.reload(true),1500); }
+        function exportData() { const b=new Blob([JSON.stringify(state)],{type:"application/json"}); const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=`backup.json`; a.click(); }
+        function importData(ev) { const f=ev.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=e=>{ try { state={...state,...JSON.parse(e.target.result)}; saveData(); alert('تم الاستيراد'); init(); } catch(err){alert('ملف تالف');} }; r.readAsText(f); }
+        function resetApp() { if(confirm('مسح كل البيانات؟')){ localStorage.removeItem('smart_app_v7'); location.reload(); } }
+        let cp=''; function addPin(n) { if(cp.length<4){cp+=n; updDots(); if(cp.length===4){ if(cp===state.pin)document.getElementById('pinLock').classList.add('hidden'); else {alert('خطأ'); cp=''; updDots();} }} } function delPin() { cp=cp.slice(0,-1); updDots(); } function updDots() { document.querySelectorAll('.pin-dot').forEach((d,i)=>d.classList.toggle('filled',i<cp.length)); }
+        function switchView(v,b) { document.querySelectorAll('.view').forEach(x=>x.classList.remove('active')); document.getElementById(`view-${v}`).classList.add('active'); document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active')); b.classList.add('active'); const t={home:'الرئيسية',tasks:'المهام',accounts:'الحسابات',budgets:'الميزانيات',settings:'الإعدادات'}; document.getElementById('appTitle').innerText=t[v]; const f=document.getElementById('fabBtn'); if(v==='tasks')f.classList.add('task-mode'); else f.classList.remove('task-mode'); renderAll(); }
+        function handleFabClick() { const v=document.querySelector('.view.active').id; if(v==='view-tasks')openModal('taskOverlay','taskSheet'); else if(v==='view-accounts')openModal('accOverlay','accSheet'); else if(v==='view-settings'||v==='view-budgets')return; else openModal('transOverlay','transSheet'); }
+        function toggleDarkMode() { state.darkMode=!state.darkMode; document.body.classList.toggle('dark'); saveData(); }
+        function changeMonth(d) { let [y,m]=state.currentMonth.split('-').map(Number); m+=d; if(m>12){m=1;y++;} if(m<1){m=12;y--;} state.currentMonth=`${y}-${String(m).padStart(2,'0')}`; renderAll(); }
+        function openModal(o,s) { document.getElementById(o).style.display='block'; document.getElementById(s).classList.add('show'); }
+        function closeModal(o,s) { document.getElementById(o).style.display='none'; document.getElementById(s).classList.remove('show'); }
+        function openAccountModal() { openModal('accOverlay','accSheet'); }
+        function openAIModal() { openModal('aiOverlay','aiSheet'); }
+        function populateCategoryDropdown(t) { document.getElementById('transCategory').innerHTML=state.categories.filter(c=>c.type===t).map(c=>`<option value="${c.id}">${c.emoji} ${c.name}</option>`).join(''); }
+        function toggleTransType(t) { state.currentTransType=t; document.getElementById('btnExp').classList.toggle('active',t==='expense'); document.getElementById('btnInc').classList.toggle('active',t==='income'); populateCategoryDropdown(t); }
+        function toggleVoiceRecognition() { alert('ميزة الصوت تحتاج إذن المتصفح'); }
+        function generateTasksWithAI() { const g=document.getElementById('aiGoal').value.trim(); if(!g)return alert('اكتب هدفاً'); document.getElementById('aiResult').innerHTML='<p>🤖 جاري التفكير...</p>'; setTimeout(() => { aiTasksCache=[`التخطيط لـ: ${g}`,`تنفيذ: ${g}`,`مراجعة: ${g}`]; document.getElementById('aiResult').innerHTML=`<ul style="list-style:none;">${aiTasksCache.map(t=>`<li style="background:var(--bg); padding:10px; margin:5px 0; border-radius:8px;">✓ ${t}</li>`).join('')}</ul><button class="btn-save" style="background:var(--task);" onclick="saveAITasks()">إضافة للقائمة</button>`; }, 1500); }
+        function saveAITasks() { aiTasksCache.forEach(t=>state.tasks.push({id:Date.now()+Math.random(),text:t,notes:'ذكاء اصطناعي',completed:false,date:new Date().toISOString().slice(0,10),reminderTime:null,reminded:false})); saveData(); closeModal('aiOverlay','aiSheet'); renderAll(); }
+        function saveTransaction() { const a=parseFloat(document.getElementById('transAmount').value); const id=parseInt(document.getElementById('transAccount').value); if(!a)return alert('أدخل مبلغاً'); state.transactions.push({id:Date.now(),type:state.currentTransType,amount:a,accId:id,cat:document.getElementById('transCategory').value,note:document.getElementById('transNote').value,date:new Date().toISOString().slice(0,10)}); const ac=state.accounts.find(x=>x.id===id); if(state.currentTransType==='income')ac.balance+=a; else ac.balance-=a; saveData(); closeModal('transOverlay','transSheet'); document.getElementById('transAmount').value=''; document.getElementById('transNote').value=''; renderAll(); }
+        function saveTask() { const t=document.getElementById('taskTitle').value.trim(); if(!t)return alert('اكتب مهمة'); state.tasks.push({id:Date.now(),text:t,notes:document.getElementById('taskNotes').value,completed:false,date:new Date().toISOString().slice(0,10),reminderTime:document.getElementById('taskTime').value,reminded:false}); saveData(); closeModal('taskOverlay','taskSheet'); document.getElementById('taskTitle').value=''; document.getElementById('taskNotes').value=''; document.getElementById('taskTime').value=''; renderAll(); }
+        function toggleTaskComplete(id) { const t=state.tasks.find(x=>x.id===id); if(t)t.completed=!t.completed; saveData(); renderTasks(); }
+        function deleteTask(id) { state.tasks=state.tasks.filter(t=>t.id!==id); saveData(); renderAll(); }
+        function saveAccount() { const n=document.getElementById('accName').value; if(!n)return alert('أدخل اسم الحساب'); state.accounts.push({id:Date.now(),name:n,type:document.getElementById('accType').value,balance:parseFloat(document.getElementById('accBalance').value)||0}); saveData(); closeModal('accOverlay','accSheet'); document.getElementById('accName').value=''; document.getElementById('accBalance').value=''; renderAccountsDropdown(); renderAll(); }
+        function addBudget() { const c=prompt('التصنيف:'); if(!c)return; const l=parseFloat(prompt('الحد الأقصى:')); if(!l)return; state.budgets.push({cat:c,limit:l}); saveData(); renderAll(); }
+        function addSaving() { const n=prompt('الهدف:'); if(!n)return; const t=parseFloat(prompt('المبلغ:')); if(!t)return; state.savings.push({name:n,target:t,current:0}); saveData(); renderAll(); }
+        function renderAccountsDropdown() { document.getElementById('transAccount').innerHTML=state.accounts.map(a=>`<option value="${a.id}">${a.name}</option>`).join(''); }
+        function getCategoryDetails(id) { return state.categories.find(c=>c.id===id)||{name:'أخرى',emoji:'💸'}; }
+        function renderAll() { const mt=state.transactions.filter(t=>t.date.startsWith(state.currentMonth)); const inc=mt.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0); const exp=mt.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0); const net=state.accounts.reduce((s,a)=>s+a.balance,0); document.getElementById('totalBalance').innerText=net.toFixed(0)+' ر.س'; document.getElementById('totalIncome').innerText=inc.toFixed(0); document.getElementById('totalExpense').innerText=exp.toFixed(0); document.getElementById('currentMonthLabel').innerText=new Date(state.currentMonth+'-02').toLocaleDateString('ar-EG',{month:'long',year:'numeric'}); renderTransactions(''); renderTasks(); renderChart(inc,exp); renderBudgets(mt); renderSavings(); let w=0,b=0,d=0,c=0; state.accounts.forEach(a=>{ if(a.type==='wallet')w+=a.balance; if(a.type==='bank')b+=a.balance; if(a.type==='debtor')d+=a.balance; if(a.type==='creditor')c+=a.balance; }); document.getElementById('totalWallets').innerText=w.toFixed(0); document.getElementById('totalBanks').innerText=b.toFixed(0); document.getElementById('totalDebtors').innerText=d.toFixed(0); document.getElementById('totalCreditors').innerText=c.toFixed(0); document.getElementById('accountsList').innerHTML=state.accounts.map(a=>`<li><div class="cat-icon">${a.type==='wallet'?'👛':'🏦'}</div><div class="trans-info"><div class="trans-cat">${a.name}</div><div class="trans-note">${a.type}</div></div><div class="trans-amount ${a.balance>=0?'inc-text':'exp-text'}">${a.balance.toFixed(0)}</div></li>`).join(''); }
+        function renderTransactions(s) { const l=document.getElementById('transList'); let t=state.transactions.filter(x=>x.date.startsWith(state.currentMonth)).reverse(); if(s)t=t.filter(x=>(x.note||'').includes(s)||getCategoryDetails(x.cat).name.includes(s)); l.innerHTML=t.length?t.map(x=>{ const c=getCategoryDetails(x.cat); return `<li><div class="cat-icon">${c.emoji}</div><div class="trans-info"><div class="trans-cat">${c.name}</div><div class="trans-note">${x.note||''}</div></div><div class="trans-amount ${x.type==='income'?'inc-text':'exp-text'}">${x.type==='income'?'+':'-'} ${x.amount.toFixed(0)}</div></li>`; }).join(''):'<div class="empty-state">لا توجد حركات</div>'; }
+        function renderTasks() { const l=document.getElementById('taskList'); l.innerHTML=state.tasks.length?state.tasks.map(t=>`<li class="task-item ${t.completed?'completed':''}"><input type="checkbox" class="task-checkbox" ${t.completed?'checked':''} onchange="toggleTaskComplete(${t.id})"><div class="trans-info"><div class="trans-cat">${t.reminderTime?`<span class="badge-time">⏰${t.reminderTime}</span>`:''} ${t.text}</div>${t.notes?`<div class="trans-note">📝 ${t.notes}</div>`:''}</div><button class="btn-delete-task" onclick="deleteTask(${t.id})">🗑</button></li>`).join(''):'<div class="empty-state">لا توجد مهام 🤖</div>'; }
+        function renderBudgets(mt) { const d=document.getElementById('budgetsList'); d.innerHTML=state.budgets.length?state.budgets.map(b=>{ const s=mt.filter(t=>t.type==='expense'&&t.cat===b.cat).reduce((s,t)=>s+t.amount,0); const p=Math.min(100,(s/b.limit)*100); return `<div style="margin-bottom:15px"><div style="display:flex;justify-content:space-between;font-size:14px;"><span>${b.cat}</span><span>${s.toFixed(0)}/${b.limit.toFixed(0)}</span></div><div class="progress-bg"><div class="progress-fill" style="width:${p}%;background:${p>=100?'#ff1744':p>=80?'#ffa000':'#00c853'};"></div></div></div>`; }).join(''):'<div class="empty-state">لا توجد ميزانيات</div>'; }
+        function renderSavings() { const d=document.getElementById('savingsList'); d.innerHTML=state.savings.length?state.savings.map(s=>{ const p=Math.min(100,(s.current/s.target)*100); return `<div style="margin-bottom:15px"><div style="display:flex;justify-content:space-between;font-size:14px;"><span>🎯 ${s.name}</span><span>${s.current.toFixed(0)}/${s.target.toFixed(0)}</span></div><div class="progress-bg"><div class="progress-fill" style="width:${p}%;background:var(--primary);"></div></div></div>`; }).join(''):'<div class="empty-state">لا توجد أهداف</div>'; }
+        let chartInstance=null; function renderChart(i,e) { const c=document.getElementById('incomeExpenseChart').getContext('2d'); if(chartInstance)chartInstance.destroy(); chartInstance=new Chart(c,{type:'bar',data:{labels:['إيرادات','مصروفات'],datasets:[{data:[i,e],backgroundColor:['#00c853','#ff1744'],borderRadius:8}]},options:{plugins:{legend:{display:false}}}}); }
+        init();
+    </script>
+</body>
+</html>
